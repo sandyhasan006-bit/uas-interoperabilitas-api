@@ -3,60 +3,44 @@
 namespace App\Http\Controllers;
 
 use App\Models\Buku;
+use App\Http\Requests\StoreBukuRequest;
+use App\Http\Requests\UpdateBukuRequest;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 class BukuController extends Controller
 {
-    //GET /api/buku - menampilkan semua data buku
-    public function index()
+    public function index(): JsonResponse
     {
-        $buku = Buku::all();
-        return response()->json($buku, 200);
+        return response()->json(Buku::query()->latest()->get());
     }
 
-    //GET /api/buku/{id} - menampilkan data buku berdasarkan id
-    public function show($id)
+    public function show(Buku $buku): JsonResponse
     {
-        $buku = Buku::find($id);
-        if (!$buku) {
-            return response()->json(['message' => "Buku dengan id $id tidak ditemukan"], 404);
-        }
-        return response()->json($buku, 200);
+        return response()->json($buku);
     }
 
-    //POST /api/buku - menambahkan data buku baru
-    public function store(Request $request)
+    public function store(StoreBukuRequest $request): JsonResponse
     {
-        $validated = $request->validate([
-            'judul' => 'required|string',
-            'penulis' => 'required|string',
-            'stok' => 'required|integer',
-        ]);
+        $buku = $request->user()->bukus()->create($request->validated());
 
-        $buku = Buku::create($validated);
         return response()->json($buku, 201);
     }
 
-    //PATCH /api/buku/{id} - memperbarui data buku berdasarkan id
-    public function update(Request $request, $id)
+    public function update(UpdateBukuRequest $request, Buku $buku): JsonResponse
     {
-        $buku = Buku::find($id);
-        if (!$buku) {
-            return response()->json(['message' => "Buku dengan id $id tidak ditemukan"], 404);
-        }
-        $buku->update($request->all());
-        return response()->json($buku, 200);
+        $this->authorize('update', $buku);
+
+        $buku->update($request->validated());
+
+        return response()->json($buku->refresh());
     }
 
-    //DELETE /api/buku/{id} - menghapus data buku berdasarkan id
-    public function destroy($id)
+    public function destroy(Buku $buku): JsonResponse
     {
-        $buku = Buku::find($id);
-        if (!$buku) {
-            return response()->json(['message' => "Buku dengan id $id tidak ditemukan"], 404);
-        }
+        $this->authorize('delete', $buku);
         $buku->delete();
-        return response()->json(['message' => "Buku dengan id $id berhasil dihapus"], 200);
 
+        return response()->json(['message' => 'Buku berhasil dihapus.']);
     }
-}    
+}
